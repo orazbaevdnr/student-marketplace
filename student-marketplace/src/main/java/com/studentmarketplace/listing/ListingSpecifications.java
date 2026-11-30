@@ -28,10 +28,10 @@ public final class ListingSpecifications {
                 predicates.add(cb.equal(root.get("seller").get("id"), sellerId));
             }
             if (minPrice != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.<Integer>get("priceKzt"), minPrice));
+                predicates.add(cb.greaterThanOrEqualTo(root.<Integer>get("currentPriceKzt"), minPrice));
             }
             if (maxPrice != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.<Integer>get("priceKzt"), maxPrice));
+                predicates.add(cb.lessThanOrEqualTo(root.<Integer>get("currentPriceKzt"), maxPrice));
             }
             if (q != null && !q.isBlank()) {
                 String pattern = "%" + escapeLike(q.trim().toLowerCase(Locale.ROOT)) + "%";

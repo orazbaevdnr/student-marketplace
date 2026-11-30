@@ -11,6 +11,29 @@ export type Category =
 
 export type ListingStatus = 'active' | 'sold' | 'reserved' | 'hidden';
 
+// ---- Time-based discounts ----
+
+export type DiscountMode = 'FIXED' | 'SCHEDULE' | 'FREE_AFTER';
+
+export interface DiscountStep {
+  /** Days after the discount starts. */
+  dayOffset: number;
+  /** Percentage off the original price, 1-90. */
+  percent: number;
+}
+
+export interface DiscountPlan {
+  /** "NONE" is only sent to the API to remove an existing discount. */
+  mode: DiscountMode | 'NONE';
+  /** Set for FIXED discounts only. */
+  percent?: number | null;
+  steps: DiscountStep[];
+  /** When set, the listing becomes free on that day. */
+  freeAfterDays?: number | null;
+  /** YYYY-MM-DD; sent by the API. */
+  startsOn?: string | null;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -36,6 +59,17 @@ export interface Listing {
   seller: Pick<User, 'id' | 'name' | 'avatarUrl' | 'faculty'>;
   contact: string;
   createdAt: string;
+  /** Price after the time-based discount; equals price when there is no discount. */
+  finalPrice?: number;
+  originalPrice?: number;
+  /** Percentage off, 0-100 (100 means free). */
+  discountPercent?: number;
+  free?: boolean;
+  discountStartsOn?: string | null;
+  nextDiscountOn?: string | null;
+  discountSchedule?: DiscountStep[];
+  /** The stored rule, used by the edit form. */
+  discount?: DiscountPlan | null;
 }
 
 export interface ListingQuery {
@@ -66,6 +100,7 @@ export type CreateListingInput = {
   contact: string;
   sellerId?: string;
   seller?: Pick<User, 'id' | 'name' | 'avatarUrl' | 'faculty'>;
+  discount?: DiscountPlan | null;
 };
 
 export type UpdateListingInput = Partial<

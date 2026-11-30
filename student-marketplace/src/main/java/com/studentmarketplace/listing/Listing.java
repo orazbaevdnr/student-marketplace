@@ -67,6 +67,32 @@ public class Listing {
     @Column(name = "version", nullable = false)
     private Long version;
 
+    // ---- time-based discount (the rule; currentPriceKzt is a cache) ----------------------------
+
+    /** Price the buyer pays today. Kept in a column so price filters and sorting stay simple. */
+    @Column(name = "current_price_kzt", nullable = false)
+    private int currentPriceKzt;
+
+    /** Percentage shown in the UI; 100 means the listing is free right now. */
+    @Column(name = "current_discount_percent", nullable = false)
+    private int currentDiscountPercent;
+
+    @Column(name = "price_computed_on")
+    private LocalDate priceComputedOn;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "discount_mode", length = 16)
+    private DiscountMode discountMode;
+
+    @Column(name = "discount_percent")
+    private Integer discountPercent;
+
+    @Column(name = "discount_free_after_days")
+    private Integer discountFreeAfterDays;
+
+    @Column(name = "discount_starts_on")
+    private LocalDate discountStartsOn;
+
     protected Listing() {
     }
 
@@ -81,6 +107,9 @@ public class Listing {
         this.status = ListingStatus.AVAILABLE;
         this.createdAt = today;
         this.lastUpdated = today;
+        this.currentPriceKzt = priceKzt;
+        this.currentDiscountPercent = 0;
+        this.priceComputedOn = today;
     }
 
     /** A seller edit also confirms that the item is still for sale. */
@@ -89,6 +118,10 @@ public class Listing {
         this.description = description;
         this.priceKzt = priceKzt;
         this.category = category;
+        // Until DiscountService recalculates, the catalog must not show a price for an old base.
+        this.currentPriceKzt = priceKzt;
+        this.currentDiscountPercent = 0;
+        this.priceComputedOn = today;
         confirm(today);
     }
 
@@ -160,5 +193,56 @@ public class Listing {
 
     public LocalDate getReminderSentOn() {
         return reminderSentOn;
+    }
+
+    // ---- discount ------------------------------------------------------------------------
+
+    public void setDiscount(DiscountMode mode, Integer percent, Integer freeAfterDays, LocalDate startsOn) {
+        this.discountMode = mode;
+        this.discountPercent = percent;
+        this.discountFreeAfterDays = freeAfterDays;
+        this.discountStartsOn = startsOn;
+    }
+
+    public void clearDiscount() {
+        this.discountMode = null;
+        this.discountPercent = null;
+        this.discountFreeAfterDays = null;
+        this.discountStartsOn = null;
+    }
+
+    /** Stores the price that DiscountService calculated for a given day. */
+    public void setComputedPrice(int currentPriceKzt, int currentDiscountPercent, LocalDate computedOn) {
+        this.currentPriceKzt = currentPriceKzt;
+        this.currentDiscountPercent = currentDiscountPercent;
+        this.priceComputedOn = computedOn;
+    }
+
+    public int getCurrentPriceKzt() {
+        return currentPriceKzt;
+    }
+
+    public int getCurrentDiscountPercent() {
+        return currentDiscountPercent;
+    }
+
+    public LocalDate getPriceComputedOn() {
+        return priceComputedOn;
+    }
+
+    public DiscountMode getDiscountMode() {
+        return discountMode;
+    }
+
+    public Integer getDiscountPercent() {
+        return discountPercent;
+    }
+
+    public Integer getDiscountFreeAfterDays() {
+        return discountFreeAfterDays;
+    }
+
+    public LocalDate getDiscountStartsOn() {
+        return discountStartsOn;
     }
 }

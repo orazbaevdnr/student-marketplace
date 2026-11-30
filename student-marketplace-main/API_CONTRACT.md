@@ -71,6 +71,23 @@ All endpoints except `POST /auth/register`, `POST /auth/login` and the public `G
   "title": "string",
   "description": "string",
   "price": 45,
+  "originalPrice": 45,
+  "finalPrice": 38,
+  "discountPercent": 15,
+  "free": false,
+  "discountStartsOn": "2026-11-01",
+  "nextDiscountOn": "2026-11-04",
+  "discountSchedule": [
+    { "dayOffset": 3, "percent": 5 },
+    { "dayOffset": 6, "percent": 10 }
+  ],
+  "discount": {
+    "mode": "FIXED",
+    "percent": 15,
+    "steps": [],
+    "freeAfterDays": null,
+    "startsOn": "2026-11-01"
+  },
   "category": "textbooks",
   "condition": "like_new",
   "images": [
@@ -91,6 +108,8 @@ All endpoints except `POST /auth/register`, `POST /auth/login` and the public `G
 
 `createdAt` is a calendar date (`YYYY-MM-DD`), not a timestamp. `contact` is `null` for anonymous visitors.
 
+`price` is always the original asking price. `finalPrice` is what a buyer pays today after the time-based discount; it equals `price` when no discount is active. `discountPercent` is 0-100 (100 means the listing is free now), `nextDiscountOn` is the next day the price changes, `discountSchedule` lists the progressive steps, and `discount` is the stored rule (used by the edit form).
+
 ---
 
 ## 2. Listings Endpoints
@@ -102,9 +121,9 @@ All endpoints except `POST /auth/register`, `POST /auth/login` and the public `G
   - `q` (string, optional): search term matching title or description
   - `category` (Category, optional): filter by category
   - `condition` (Condition, optional): filter by condition
-  - `minPrice` (number, optional): minimum price
-  - `maxPrice` (number, optional): maximum price
-  - `sort` (string, optional): `"newest"` (default) | `"price_asc"` | `"price_desc"`
+  - `minPrice` (number, optional): minimum effective price (`finalPrice`)
+  - `maxPrice` (number, optional): maximum effective price (`finalPrice`)
+  - `sort` (string, optional): `"newest"` (default) | `"price_asc"` | `"price_desc"` (by effective price)
   - `page` (number, optional): 1-indexed page number (default: 1)
   - `pageSize` (number, optional): items per page (default: 12)
 
@@ -139,10 +158,20 @@ All endpoints except `POST /auth/register`, `POST /auth/login` and the public `G
   "category": "textbooks",
   "condition": "like_new",
   "images": ["data:image/jpeg;base64,..."],
-  "contact": "@student_handle"
+  "contact": "@student_handle",
+  "discount": {
+    "mode": "SCHEDULE",
+    "percent": null,
+    "steps": [
+      { "dayOffset": 3, "percent": 5 },
+      { "dayOffset": 6, "percent": 10 }
+    ],
+    "freeAfterDays": 14
+  }
 }
 ```
 - `price` is a whole number of KZT, at least 1.
+- `discount` is optional. Modes: `FIXED` (`percent` 1-90), `SCHEDULE` (1-4 increasing steps), `FREE_AFTER` (`freeAfterDays` 1-30). `freeAfterDays` may also be added to `FIXED`/`SCHEDULE` to make the item free later. Omit `discount` for a normal listing.
 - `images` accepts up to 5 entries: data URLs for new photos (`data:image/png|jpeg|webp;base64,...`, max 5 MB each) and, on update, the URLs returned by the API for photos to keep.
 - **Response:** `201 Created` returns the created `Listing` object with generated `id`, `status: "active"` and `createdAt`.
 
@@ -158,10 +187,17 @@ All endpoints except `POST /auth/register`, `POST /auth/login` and the public `G
   "category": "textbooks",
   "condition": "good",
   "images": ["https://..."],
-  "contact": "@new_contact"
+  "contact": "@new_contact",
+  "discount": {
+    "mode": "FIXED",
+    "percent": 20,
+    "steps": [],
+    "freeAfterDays": null
+  }
 }
 ```
 - **Response:** `200 OK` returns updated `Listing` object.
+- `discount: null` (or the field omitted) keeps the existing rule and its start date, so editing a listing never restarts the countdown. Send `{"mode": "NONE"}` to remove the discount.
 
 ### 2.5 Delete Listing
 - **Method:** `DELETE`
@@ -183,6 +219,14 @@ All endpoints except `POST /auth/register`, `POST /auth/login` and the public `G
 }
 ```
 - **Response:** `200 OK` returns updated `Listing` object with new status.
+
+### 2.7 Time-Based Discount Rules
+
+- All percentages apply to the **original** `price`, never to the already-discounted price, and are capped at 90%.
+- `SCHEDULE` steps must have increasing `dayOffset` values (1-30) and non-decreasing percentages. At most four steps.
+- `freeAfterDays` (1-30) is independent of the percentage; when set, the listing becomes free on that day. For `SCHEDULE` it must come after the last step.
+- The countdown starts on the day the discount is first saved (`discountStartsOn`, `Asia/Almaty`). Editing the listing keeps that date.
+- The discounted price is cached in `listings.current_price_kzt`, so `minPrice`/`maxPrice` and price sorting are plain SQL comparisons. The cache is recalculated on write, once per day when the catalog is read, and by the daily stale-listing job.
 
 ---
 

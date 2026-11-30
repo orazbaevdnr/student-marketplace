@@ -4,11 +4,19 @@ import { ArrowLeft, Save, PlusCircle } from 'lucide-react';
 import { api, Category, Condition, Listing } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { strings } from '../i18n/strings';
-import { validateListingDraft } from '../utils/validation';
+import {
+  discountDraftFromPlan,
+  emptyDiscountDraft,
+  hasDiscountDraftErrors,
+  planFromDiscountDraft,
+  validateDiscountDraft,
+  validateListingDraft,
+} from '../utils/validation';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { ImageUploader } from '../components/listings/ImageUploader';
+import { DiscountEditor } from '../components/listings/DiscountEditor';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 
@@ -36,6 +44,7 @@ export const ListingForm: React.FC = () => {
   const [condition, setCondition] = useState<Condition>('good');
   const [contact, setContact] = useState('');
   const [images, setImages] = useState<string[]>([]);
+  const [discount, setDiscount] = useState(emptyDiscountDraft);
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -67,6 +76,7 @@ export const ListingForm: React.FC = () => {
           setCondition(data.condition);
           setContact(data.contact || '');
           setImages(data.images || []);
+          setDiscount(discountDraftFromPlan(data.discount));
         })
         .catch(() => {
           toast.error('Failed to load listing for editing');
@@ -104,6 +114,10 @@ export const ListingForm: React.FC = () => {
       toast.error('Please fix the errors in the form.');
       return;
     }
+    if (hasDiscountDraftErrors(validateDiscountDraft(discount))) {
+      toast.error('Please fix the discount settings.');
+      return;
+    }
     if (!user) {
       toast.error('You must be logged in to post.');
       return;
@@ -114,6 +128,7 @@ export const ListingForm: React.FC = () => {
       // The backend accepts only data URLs or URLs of photos that already belong
       // to this listing. An empty array is valid; the UI renders its own placeholder.
       const finalImages = images;
+      const discountPlan = planFromDiscountDraft(discount);
 
       if (isEditMode && id) {
         const updated = await api.updateListing(id, {
@@ -124,6 +139,7 @@ export const ListingForm: React.FC = () => {
           condition,
           contact: contact.trim(),
           images: finalImages,
+          discount: discountPlan,
         });
         toast.success(strings.listingForm.updateSuccess);
         setIsDirty(false);
@@ -137,6 +153,7 @@ export const ListingForm: React.FC = () => {
           condition,
           contact: contact.trim(),
           images: finalImages,
+          discount: discountPlan,
         });
         toast.success(strings.listingForm.createSuccess);
         setIsDirty(false);
@@ -282,6 +299,16 @@ export const ListingForm: React.FC = () => {
             required
           />
         </div>
+
+        {/* Time-based discount */}
+        <DiscountEditor
+          value={discount}
+          basePrice={Number(price) || 0}
+          onChange={(next) => {
+            setDiscount(next);
+            markDirty();
+          }}
+        />
 
         {/* Photos Upload */}
         <div>

@@ -1,8 +1,11 @@
 package com.studentmarketplace.client;
 
+import com.studentmarketplace.client.ClientDtos.DiscountDto;
+import com.studentmarketplace.client.ClientDtos.DiscountStepDto;
 import com.studentmarketplace.client.ClientDtos.ListingDto;
 import com.studentmarketplace.client.ClientDtos.SellerDto;
 import com.studentmarketplace.client.ClientDtos.UserDto;
+import com.studentmarketplace.listing.DiscountService;
 import com.studentmarketplace.listing.Listing;
 import com.studentmarketplace.listing.ListingStatus;
 import com.studentmarketplace.photo.ListingPhoto;
@@ -33,9 +36,18 @@ final class ClientMapper {
         return new SellerDto(u.getPublicId(), u.getDisplayName(), u.getAvatarUrl(), u.getFaculty());
     }
 
-    static ListingDto listing(Listing l, List<ListingPhoto> photos, boolean showContact, String baseUrl) {
+    static ListingDto listing(Listing l, List<ListingPhoto> photos, boolean showContact, String baseUrl,
+                              DiscountService.Price price) {
+        List<DiscountStepDto> schedule = price.schedule().stream()
+                .map(s -> new DiscountStepDto(s.dayOffset(), s.percent()))
+                .toList();
+        DiscountDto discount = l.getDiscountMode() == null ? null
+                : new DiscountDto(l.getDiscountMode().name(), l.getDiscountPercent(), schedule,
+                        l.getDiscountFreeAfterDays(), l.getDiscountStartsOn());
         return new ListingDto(l.getId(), l.getTitle(), l.getDescription() == null ? "" : l.getDescription(),
-                l.getPriceKzt(), l.getCategory().getSlug(), l.getCondition().api(),
+                l.getPriceKzt(), price.finalPrice(), price.basePrice(), price.percent(), price.free(),
+                price.startsOn(), price.nextChangeOn(), schedule, discount,
+                l.getCategory().getSlug(), l.getCondition().api(),
                 photos.stream().map(p -> imageUrl(baseUrl, l.getId(), p.getId())).toList(),
                 status(l.getStatus()), l.getSeller().getPublicId(), seller(l.getSeller()),
                 showContact ? l.getContact() : null, l.getCreatedAt());

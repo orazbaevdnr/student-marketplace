@@ -175,6 +175,40 @@ export const strings = {
     updateSuccess: 'Listing updated successfully!',
   },
 
+  // Time-based discount editor (create / edit listing)
+  discount: {
+    title: 'Scheduled discount',
+    help: 'Lower the price over time to sell faster. Buyers always pay the current price.',
+    modeLabel: 'Discount type',
+    modes: {
+      NONE: 'No discount',
+      FIXED: 'Fixed percent off',
+      SCHEDULE: 'Progressive discount',
+      FREE_AFTER: 'Free after a few days',
+    },
+    percentLabel: 'Percent off',
+    percentPlaceholder: 'e.g. 10',
+    percentHelp: 'A whole number from 1% to 90%, applied to the original price.',
+    stepsLabel: 'Discount steps',
+    stepsHelp: 'Each percent applies to the original price from that day on.',
+    stepDay: 'Day',
+    stepPercent: '% off',
+    addStep: 'Add step',
+    removeStep: 'Remove step',
+    freeToggle: 'Become free after a number of days',
+    freeAfterLabel: 'Free after (days)',
+    freeAfterHelp: 'From this day buyers pay 0 ₸.',
+    freeAfterPlaceholder: '7',
+    previewTitle: 'Buyer pays today',
+    previewNext: 'Next price change on',
+    previewStarted: 'Discount started on',
+    previewFree: 'Free on day',
+    previewStep: 'Day {day} — {percent}% off',
+    previewNoDiscount: 'No discount — the listing price stays the same.',
+    previewEnterPrice: 'Enter a price to preview the buyer price.',
+    today: 'Today',
+  },
+
   // My listings
   myListings: {
     title: 'My Listings',

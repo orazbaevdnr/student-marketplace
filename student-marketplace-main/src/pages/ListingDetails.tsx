@@ -20,8 +20,10 @@ import { useAuth } from '../auth/AuthContext';
 import { useFavorites } from '../hooks/useFavorites';
 import { useToast } from '../components/ui/Toast';
 import { strings } from '../i18n/strings';
-import { formatPrice, formatDate, getInitials } from '../utils/format';
+import { formatDate, getInitials } from '../utils/format';
+import { formatShortDate } from '../utils/pricing';
 import { Gallery } from '../components/listings/Gallery';
+import { PriceTag } from '../components/listings/PriceTag';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
@@ -252,11 +254,16 @@ export const ListingDetails: React.FC = () => {
               {listing.title}
             </h1>
 
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className="font-display text-3xl font-bold text-ink-900 [font-variant-numeric:tabular-nums]">
-                {formatPrice(listing.price)}
-              </span>
+            <div className="mt-4 flex items-baseline gap-2 flex-wrap">
+              <PriceTag listing={listing} size="lg" />
             </div>
+
+            {listing.nextDiscountOn && (
+              <p className="text-xs text-ink-500 mt-1.5">
+                {strings.discount.previewNext}{' '}
+                <strong className="text-ink-700">{formatShortDate(listing.nextDiscountOn)}</strong>
+              </p>
+            )}
 
             <div className="flex items-center gap-1.5 text-xs text-ink-400 mt-2">
               <Calendar className="w-3.5 h-3.5" />

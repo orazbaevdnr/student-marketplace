@@ -28,6 +28,12 @@ served by `/api/client/reviews`, `/api/client/sellers/{id}/reviews` and
 `/api/client/sellers/{id}/profile`, so every account and device sees the same feedback. Seller
 statistics and badges are computed by the backend with the same rules as the mock adapter.
 
+Listings support **time-based discounts** (Flyway `V6`): a fixed percentage, progressive steps
+(for example −5% on day 3, −10% on day 6) or a free-after-N-days rule. Sellers configure the rule
+in the create/edit form. The effective price is used by the catalog filters, price sorting and the
+purchase transaction, and the mock adapter reproduces the same formula so the GitHub Pages demo
+shows all three discount modes.
+
 ## Quick start (local, full stack)
 
 ### 1. Backend

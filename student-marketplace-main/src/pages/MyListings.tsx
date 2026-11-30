@@ -4,9 +4,10 @@ import { Package, Plus, Trash2, Edit3, CheckCircle, RotateCcw, AlertTriangle } f
 import { api, Listing } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { strings } from '../i18n/strings';
-import { formatPrice, formatDate } from '../utils/format';
+import { formatDate } from '../utils/format';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { PriceTag } from '../components/listings/PriceTag';
 import { Modal } from '../components/ui/Modal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -212,9 +213,7 @@ export const MyListings: React.FC = () => {
                     {item.title}
                   </Link>
                   <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
-                    <span className="font-bold text-slate-900 text-sm">
-                      {formatPrice(item.price)}
-                    </span>
+                    <PriceTag listing={item} size="sm" />
                     <span>•</span>
                     <span>Listed {formatDate(item.createdAt)}</span>
                   </div>

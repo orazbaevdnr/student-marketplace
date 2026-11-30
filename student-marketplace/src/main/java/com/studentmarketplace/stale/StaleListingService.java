@@ -1,6 +1,7 @@
 package com.studentmarketplace.stale;
 
 import com.studentmarketplace.config.AppProperties;
+import com.studentmarketplace.listing.DiscountService;
 import com.studentmarketplace.listing.Listing;
 import com.studentmarketplace.listing.ListingRepository;
 import com.studentmarketplace.listing.ListingStatus;
@@ -21,12 +22,15 @@ public class StaleListingService {
     private final ListingRepository listings;
     private final ReminderNotifier notifier;
     private final AppProperties props;
+    private final DiscountService discount;
     private final Clock clock;
 
-    public StaleListingService(ListingRepository listings, ReminderNotifier notifier, AppProperties props, Clock clock) {
+    public StaleListingService(ListingRepository listings, ReminderNotifier notifier, AppProperties props,
+                               DiscountService discount, Clock clock) {
         this.listings = listings;
         this.notifier = notifier;
         this.props = props;
+        this.discount = discount;
         this.clock = clock;
     }
 
@@ -35,6 +39,9 @@ public class StaleListingService {
         LocalDate today = LocalDate.now(clock);
         int hideAfter = props.stale().hideAfterDays();
         int remindAfter = props.stale().remindAfterDays();
+
+        // Time-based discounts move with the calendar; refresh them even if nobody opens the catalog.
+        discount.refreshDue(today);
 
         int hidden = listings.hideStale(ListingStatus.AVAILABLE, ListingStatus.HIDDEN, today.minusDays(hideAfter));
 

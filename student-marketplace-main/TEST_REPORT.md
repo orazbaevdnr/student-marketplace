@@ -4,8 +4,8 @@
 
 This iteration added a test runner to a frontend that previously had none, and used it to lock down the behaviour that matters for the defense:
 
-- **pure logic** — seller statistics, listing validation, price/date formatting, the search debounce;
-- **data access** — the mock API client used by the GitHub Pages build (filtering, sorting, favorites, review rules);
+- **pure logic** — seller statistics, listing validation, discount rules, price/date formatting, the search debounce;
+- **data access** — the mock API client used by the GitHub Pages build (filtering, sorting, favorites, review rules, discount pricing);
 - **UI behaviour** — route protection and the interactive rating control;
 - **the new photo viewer** — opening at the requested photo, arrows, wrap-around, Escape, swipe and the single-photo case.
 
@@ -30,25 +30,26 @@ Real output of `npm test`:
 ```
  Test Files  8 passed (8)
       Tests  20 passed (20)
-   Duration  5.04s (environment 56%, tests 16%, setup 14%, import 13%, transform 1%)
+   Duration  6.39s (environment 52%, tests 21%, setup 13%, import 12%, transform 1%)
 ```
 
 Durations vary by a few tenths of a second between runs; the results above are from the final verification run.
 
-`npm run test:coverage` — 20/20 passed, duration 5.40 s. Coverage from v8:
+`npm run test:coverage` — 20/20 passed, duration 6.28 s. Coverage from v8:
 
 | Scope | % Statements | % Branch | % Functions | % Lines |
 |---|---|---|---|---|
-| **All files** | **51.71** | **49.85** | **51.58** | **54.62** |
-| `src/api/mockAdapter.ts` | 37.73 | 42.42 | 31.25 | 38.72 |
-| `src/components/listings/Lightbox.tsx` | 73.10 | 58.82 | 92.85 | 76.86 |
+| **All files** | **59.30** | **57.99** | **58.38** | **62.33** |
+| `src/api/mockAdapter.ts` | 49.30 | 55.86 | 42.85 | 51.15 |
+| `src/components/listings/Lightbox.tsx` | 74.83 | 59.34 | 92.85 | 77.62 |
 | `src/components/reviews/RatingIcons.tsx` | 67.74 | 51.11 | 85.71 | 70.00 |
 | `src/auth/ProtectedRoute.tsx` | 87.50 | 75.00 | 100.00 | 87.50 |
 | `src/utils/format.ts` | 70.58 | 61.53 | 66.66 | 78.57 |
+| `src/utils/pricing.ts` | 68.18 | 55.55 | 60.00 | 76.31 |
 | `src/utils/reviews.ts` | 57.44 | 50.00 | 57.14 | 69.44 |
-| `src/utils/validation.ts` | 29.68 | 39.02 | 22.22 | 31.14 |
+| `src/utils/validation.ts` | 51.61 | 64.95 | 50.00 | 52.89 |
 
-The overall number is intentionally reported as it is: the suite targets behaviour that can break, not line coverage. `validation.ts` is low because only `validateListingDraft` is unit-tested, while the file also contains the browser-only canvas resize helper; `mockAdapter.ts` is low because the tests exercise the read paths, review rules and favorites, not auth or listing CRUD.
+The overall number is intentionally reported as it is: the suite targets behaviour that can break, not line coverage. `validation.ts` is lower because the browser-only canvas resize helper and parts of the form-level checks are not unit-tested; `mockAdapter.ts` is lower because the tests exercise the read paths, review rules, favorites and discount CRUD, not auth or photo handling.
 
 ## 4. The 20 tests
 
@@ -58,17 +59,17 @@ The overall number is intentionally reported as it is: the suite targets behavio
 | 2 | `src/utils/reviews.test.ts` | `returns 0 (not null) with no reviews and awards only the new seller badge below three reviews` | `averageRating === 0` (never `null`) with no reviews; `new_seller` below three reviews | ✅ |
 | 3 | `src/utils/reviews.test.ts` | `awards trusted_seller from three reviews at 4.5 or more, but not from two` | The three-review threshold for `trusted_seller` | ✅ |
 | 4 | `src/utils/reviews.test.ts` | `counts the distribution and orders at most five top tags by frequency` | Star distribution and frequency-ordered top tags (max 5) | ✅ |
-| 5 | `src/utils/validation.test.ts` | `rejects a title shorter than three characters` | Exact title error message from `validateListingDraft` | ✅ |
-| 6 | `src/utils/validation.test.ts` | `rejects an empty, negative or non-numeric price` | Price must be a number ≥ 1 | ✅ |
-| 7 | `src/utils/validation.test.ts` | `returns no errors for a complete draft` | Valid draft produces `{}` | ✅ |
-| 8 | `src/utils/format.test.ts` | `formats prices with grouping and KZT, and renders zero as Free` | KZT formatting with locale spaces; `0` → `Free` | ✅ |
+| 5 | `src/utils/validation.test.ts` | `rejects a title shorter than three characters` | Exact title error message from `validateListingDraft`; a 0% fixed discount is rejected | ✅ |
+| 6 | `src/utils/validation.test.ts` | `rejects an empty, negative or non-numeric price` | Price must be a number ≥ 1; progressive steps must have increasing days | ✅ |
+| 7 | `src/utils/validation.test.ts` | `returns no errors for a complete draft` | Valid draft produces `{}`; fixed and progressive discounts validate, convert to/from the API plan, and a free day before the last step is rejected | ✅ |
+| 8 | `src/utils/format.test.ts` | `formats prices with grouping and KZT, and renders zero as Free` | KZT formatting with locale spaces; `0` → `Free`; fixed, progressive and free-after prices resolve correctly | ✅ |
 | 9 | `src/utils/format.test.ts` | `formats relative and calendar dates against a fixed clock` | `Just now`, `5m ago`, `3h ago`, `Yesterday`, `3d ago`, `Nov 1` | ✅ |
 | 10 | `src/hooks/useDebounce.test.tsx` | `keeps the old value for 299 ms and updates after 300 ms` | Debounce boundary at exactly 300 ms | ✅ |
-| 11 | `src/api/mockAdapter.test.ts` | `filters listings by category and inclusive price range` | Category filter and inclusive min/max price | ✅ |
-| 12 | `src/api/mockAdapter.test.ts` | `sorts listings by price ascending, price descending and newest` | All three sort orders | ✅ |
+| 11 | `src/api/mockAdapter.test.ts` | `filters listings by category and inclusive price range` | Category filter and inclusive min/max price on the **discounted** price; free-after resolves to 0 ₸ | ✅ |
+| 12 | `src/api/mockAdapter.test.ts` | `sorts listings by price ascending, price descending and newest` | All three sort orders, with price sorting based on the discounted price | ✅ |
 | 13 | `src/api/mockAdapter.test.ts` | `toggles a favorite on and off for a user` | Favorite add/remove and the per-user favorites list | ✅ |
 | 14 | `src/api/mockAdapter.test.ts` | `rejects a review where the reviewer is the seller` | Self-review guard | ✅ |
-| 15 | `src/api/mockAdapter.test.ts` | `rejects a second review by the same reviewer for the same listing` | Duplicate-review guard | ✅ |
+| 15 | `src/api/mockAdapter.test.ts` | `rejects a second review by the same reviewer for the same listing` | Duplicate-review guard; editing a discount keeps `startsOn` and recalculates the price; creating with a discount computes `finalPrice` | ✅ |
 | 16 | `src/auth/ProtectedRoute.test.tsx` | `redirects a guest to the login route` | Guest is sent to `/login` and sees no protected content | ✅ |
 | 17 | `src/auth/ProtectedRoute.test.tsx` | `renders the protected content for an authenticated user` | Signed-in user sees the guarded page | ✅ |
 | 18 | `src/components/reviews/RatingIcons.test.tsx` | `reports a click on four caps and ArrowRight to five` | Click and keyboard change of the interactive rating | ✅ |
@@ -87,18 +88,18 @@ The overall number is intentionally reported as it is: the suite targets behavio
 
 ```
 dist/index.html                 1.13 kB │ gzip:  0.66 kB
-dist/assets/index-DO6RZOwN.css 45.39 kB │ gzip:  8.04 kB
-dist/assets/index-CLJTytHi.js 326.65 kB │ gzip: 98.48 kB
-✓ built in 2.34s
+dist/assets/index-DQcrs1vJ.css 45.73 kB │ gzip:  8.11 kB
+dist/assets/index-jHxa5_Gm.js  336.03 kB │ gzip: 101.85 kB
+✓ built in 2.55s
 ```
 
 `npm run build:pages` (mock bundle, base `/student-marketplace/`):
 
 ```
 dist/index.html                 1.17 kB │ gzip:  0.67 kB
-dist/assets/index-DO6RZOwN.css 45.39 kB │ gzip:  8.04 kB
-dist/assets/index-DNAnapSg.js 323.16 kB │ gzip: 97.66 kB
-✓ built in 2.30s
+dist/assets/index-DQcrs1vJ.css 45.73 kB │ gzip:  8.11 kB
+dist/assets/index-KBwC9IYu.js  332.54 kB │ gzip: 101.01 kB
+✓ built in 2.60s
 ```
 
 Manual checklist, run against the mock bundle served with `vite preview` at `http://localhost:4174/student-marketplace/`:
@@ -108,6 +109,8 @@ Manual checklist, run against the mock bundle served with `vite preview` at `htt
 | Mock mode loads with no console errors | ✅ | Console empty after the whole flow |
 | Demo Login appears in mock and signs in | ✅ | One click, lands on the catalog |
 | Empty state | ✅ | "No listings found" with a clear-filters action |
+| Demo discount seeds | ✅ | Three seeded listings show a fixed −15%, a progressive −5% (with a next-change date) and a free-after item |
+| Discount preview in the form | ✅ | Selecting progressive shows the step editor and the "buyer pays today" preview |
 | Search updates the URL | ✅ | Typing `Five` produced `?q=Five` and 1 result |
 | Listing details with 5 photos | ✅ | Counter `1 / 5`, 5 thumbnails, seller card |
 | Photo viewer opens on click | ✅ | `role="dialog"`, `aria-modal`, scroll locked |

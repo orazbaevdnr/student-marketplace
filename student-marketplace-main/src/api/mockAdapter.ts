@@ -2,6 +2,7 @@ import {
   ApiClient,
   AuthResponse,
   CreateListingInput,
+  DiscountPlan,
   Listing,
   ListingQuery,
   ListingStatus,
@@ -14,9 +15,10 @@ import {
 } from './types';
 import { DEMO_USER, SEED_LISTINGS, SEED_USERS } from './seed';
 import { computeSellerStats, sanitizeText } from '../utils/reviews';
+import { almatyToday, resolvePrice } from '../utils/pricing';
 import { setAccessToken } from '../auth/session';
 
-const STORAGE_KEY_LISTINGS = 'student_marketplace_listings_live_v2';
+const STORAGE_KEY_LISTINGS = 'student_marketplace_listings_live_v3';
 const STORAGE_KEY_USERS = 'student_marketplace_users_live_v2';
 const STORAGE_KEY_FAVORITES_PREFIX = 'student_marketplace_favs_live_v2_';
 const STORAGE_KEY_REVIEWS = 'student_marketplace_reviews_v2';
@@ -26,6 +28,7 @@ const LEGACY_REVIEWS_KEYS = ['student_marketplace_reviews_v1'];
 try {
   localStorage.removeItem('student_marketplace_listings_v1');
   localStorage.removeItem('student_marketplace_listings_clean');
+  localStorage.removeItem('student_marketplace_listings_live_v2');
   localStorage.removeItem('student_marketplace_users_v1');
   localStorage.removeItem('student_marketplace_users_clean');
   LEGACY_REVIEWS_KEYS.forEach((key) => localStorage.removeItem(key));
@@ -54,6 +57,48 @@ function saveStoredListings(listings: Listing[]): void {
   } catch (e) {
     console.error('Failed to save listings to localStorage', e);
   }
+}
+
+/** Removes empty/NONE plans and keeps the original start date when a listing is edited. */
+function normalizeDiscount(
+  plan: DiscountPlan | null | undefined,
+  existing?: DiscountPlan | null,
+  today: string = almatyToday()
+): DiscountPlan | null {
+  if (!plan || !plan.mode || plan.mode === 'NONE') {
+    return null;
+  }
+  return {
+    mode: plan.mode,
+    percent: plan.mode === 'FIXED' ? (plan.percent ?? null) : null,
+    steps:
+      plan.mode === 'SCHEDULE'
+        ? (plan.steps || []).map((step) => ({
+            dayOffset: Number(step.dayOffset),
+            percent: Number(step.percent),
+          }))
+        : [],
+    freeAfterDays: plan.freeAfterDays == null ? null : Number(plan.freeAfterDays),
+    // Editing must not restart the countdown.
+    startsOn: existing?.startsOn || plan.startsOn || today,
+  };
+}
+
+/** Adds the current effective price, exactly as the REST backend does. */
+function withPrice(listing: Listing, today: string = almatyToday()): Listing {
+  const plan = listing.discount && listing.discount.mode !== 'NONE' ? listing.discount : null;
+  const resolved = resolvePrice(listing.price, plan, today);
+  return {
+    ...listing,
+    discount: plan ?? undefined,
+    finalPrice: resolved.finalPrice,
+    originalPrice: resolved.basePrice,
+    discountPercent: resolved.percent,
+    free: resolved.free,
+    discountStartsOn: plan?.startsOn ?? null,
+    nextDiscountOn: resolved.nextChangeOn,
+    discountSchedule: plan?.steps ?? [],
+  };
 }
 
 function getStoredUsers(): User[] {
@@ -187,7 +232,8 @@ export class MockApiClient implements ApiClient {
 
   async getListings(query?: ListingQuery): Promise<Paged<Listing>> {
     await delay();
-    let listings = getStoredListings();
+    const today = almatyToday();
+    let listings = getStoredListings().map((listing) => withPrice(listing, today));
 
     if (query?.q) {
       const q = query.q.toLowerCase().trim();
@@ -207,17 +253,23 @@ export class MockApiClient implements ApiClient {
     }
 
     if (query?.minPrice !== undefined && query.minPrice !== null && !isNaN(query.minPrice)) {
-      listings = listings.filter((l) => l.price >= (query.minPrice as number));
+      listings = listings.filter(
+        (l) => (l.finalPrice ?? l.price) >= (query.minPrice as number)
+      );
     }
 
     if (query?.maxPrice !== undefined && query.maxPrice !== null && !isNaN(query.maxPrice)) {
-      listings = listings.filter((l) => l.price <= (query.maxPrice as number));
+      listings = listings.filter(
+        (l) => (l.finalPrice ?? l.price) <= (query.maxPrice as number)
+      );
     }
 
     const sort = query?.sort || 'newest';
     listings.sort((a, b) => {
-      if (sort === 'price_asc') return a.price - b.price;
-      if (sort === 'price_desc') return b.price - a.price;
+      const priceA = a.finalPrice ?? a.price;
+      const priceB = b.finalPrice ?? b.price;
+      if (sort === 'price_asc') return priceA - priceB;
+      if (sort === 'price_desc') return priceB - priceA;
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
 
@@ -238,28 +290,35 @@ export class MockApiClient implements ApiClient {
   async getListing(id: string): Promise<Listing | null> {
     await delay();
     const listings = getStoredListings();
-    return listings.find((l) => l.id === id) || null;
+    const found = listings.find((l) => l.id === id);
+    return found ? withPrice(found) : null;
   }
 
   async createListing(data: CreateListingInput): Promise<Listing> {
     await delay();
     const listings = getStoredListings();
     const users = getStoredUsers();
+    const today = almatyToday();
     const seller = data.seller || {
       id: users[0]?.id || 'user_demo',
       name: users[0]?.name || 'Student',
       avatarUrl: users[0]?.avatarUrl,
       faculty: users[0]?.faculty,
     };
+    const discount = normalizeDiscount(data.discount, null, today);
 
-    const newListing: Listing = {
-      ...data,
-      id: `listing-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-      sellerId: data.sellerId || seller.id,
-      seller,
-      status: 'active',
-      createdAt: new Date().toISOString(),
-    };
+    const newListing: Listing = withPrice(
+      {
+        ...data,
+        discount: discount ?? undefined,
+        id: `listing-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+        sellerId: data.sellerId || seller.id,
+        seller,
+        status: 'active',
+        createdAt: new Date().toISOString(),
+      },
+      today
+    );
     listings.unshift(newListing);
     saveStoredListings(listings);
     return newListing;
@@ -272,10 +331,19 @@ export class MockApiClient implements ApiClient {
     if (index === -1) {
       throw new Error(`Listing with id ${id} not found`);
     }
-    const updated: Listing = {
-      ...listings[index],
-      ...data,
-    };
+    const existing = listings[index];
+    const today = almatyToday();
+    const nextDiscount = Object.prototype.hasOwnProperty.call(data, 'discount')
+      ? normalizeDiscount(data.discount, existing.discount, today)
+      : existing.discount ?? null;
+    const updated: Listing = withPrice(
+      {
+        ...existing,
+        ...data,
+        discount: nextDiscount ?? undefined,
+      },
+      today
+    );
     listings[index] = updated;
     saveStoredListings(listings);
     return updated;
@@ -297,23 +365,29 @@ export class MockApiClient implements ApiClient {
       throw new Error(`Listing with id ${id} not found`);
     }
     listings[index].status = status;
+    listings[index] = withPrice(listings[index]);
     saveStoredListings(listings);
     return listings[index];
   }
 
   async getMyListings(userId: string): Promise<Listing[]> {
     await delay();
+    const today = almatyToday();
     const listings = getStoredListings();
     return listings
       .filter((l) => l.sellerId === userId)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .map((listing) => withPrice(listing, today));
   }
 
   async getFavorites(userId: string): Promise<Listing[]> {
     await delay();
     const favSet = getFavoritesSet(userId);
+    const today = almatyToday();
     const listings = getStoredListings();
-    return listings.filter((l) => favSet.has(l.id));
+    return listings
+      .filter((l) => favSet.has(l.id))
+      .map((listing) => withPrice(listing, today));
   }
 
   async toggleFavorite(userId: string, listingId: string): Promise<{ isFavorite: boolean }> {

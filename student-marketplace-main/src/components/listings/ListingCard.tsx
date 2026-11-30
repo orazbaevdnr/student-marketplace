@@ -2,9 +2,10 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Heart } from 'lucide-react';
 import { Listing } from '../../api/types';
-import { formatPrice, formatDate, getInitials } from '../../utils/format';
+import { formatDate, getInitials } from '../../utils/format';
 import { Badge } from '../ui/Badge';
 import { SafeImage } from '../ui/SafeImage';
+import { PriceTag } from './PriceTag';
 
 interface ListingCardProps {
   listing: Listing;
@@ -48,8 +49,8 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           />
         </Link>
 
-        <span className="price-tag absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] truncate">
-          {formatPrice(listing.price)}
+        <span className="price-tag absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)]">
+          <PriceTag listing={listing} />
         </span>
 
         {/* Favorite Button */}

@@ -73,8 +73,15 @@ Passwords are hashed with BCrypt on the server; the frontend never stores or val
 All requests go through `src/api/`:
 
 - `types.ts` — the `ApiClient` interface, the DTO types and the contract the backend implements;
-- `restAdapter.ts` — the only implementation, talking to `/api/client/*`;
+- `restAdapter.ts` — talks to `/api/client/*` in REST mode;
+- `mockAdapter.ts` — the in-browser demo used by the GitHub Pages build;
 - `index.ts` — exports the `api` singleton.
+
+Listings can carry a **time-based discount**: fixed percent, progressive steps or free after N
+days. `src/utils/pricing.ts` contains the shared formula (percentages of the original price, a
+90% cap, `Asia/Almaty` dates) used by the form preview, the cards/details pages and the mock
+adapter. The same rule is stored by the backend and cached as `finalPrice` for filtering, sorting
+and checkout.
 
 `API_CONTRACT.md` is the authoritative description of the HTTP endpoints.
 
@@ -96,7 +103,7 @@ src/
   components/
     ui/                 # Button, Input, Select, Badge, Modal, Toast, Skeleton, EmptyState, Dropdown, SafeImage
     layout/             # Header, BottomNav, Layout
-    listings/           # ListingCard, ListingGrid, Filters, ImageUploader, Gallery, Lightbox
+    listings/           # ListingCard, ListingGrid, Filters, ImageUploader, Gallery, Lightbox, DiscountEditor, PriceTag
   pages/
     Login.tsx           # Sign in / sign up (email + password)
     Catalog.tsx         # Main catalog with search, filters, sorting, load more
@@ -113,7 +120,8 @@ src/
     strings.ts          # Centralized UI strings dictionary
   utils/
     format.ts           # Price, date, initials formatting
-    validation.ts       # Listing draft validation & client image resize (1024px max)
+    pricing.ts          # Effective price / discount schedule shared by UI and mock API
+    validation.ts       # Listing + discount draft validation & client image resize (1024px max)
     reviews.ts          # Seller stats, rating colours, tag groups
   test/
     setup.ts            # Testing Library cleanup, localStorage reset, polyfills

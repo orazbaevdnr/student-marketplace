@@ -26,10 +26,34 @@ public final class ClientDtos {
     /**
      * status: "active" (AVAILABLE), "sold", and two extra values the contract does not have:
      * "reserved" and "hidden" (hidden = the seller did not confirm the listing for 37 days).
+     * <p>
+     * price is the original asking price; finalPrice is what a buyer pays today after the
+     * time-based discount, and discountSchedule lists the future steps of a progressive discount.
      */
-    public record ListingDto(String id, String title, String description, int price, String category,
-                             String condition, List<String> images, String status, String sellerId,
-                             SellerDto seller, String contact, LocalDate createdAt) {
+    public record ListingDto(String id, String title, String description, int price, int finalPrice,
+                             int originalPrice, int discountPercent, boolean free,
+                             LocalDate discountStartsOn, LocalDate nextDiscountOn,
+                             List<DiscountStepDto> discountSchedule, DiscountDto discount,
+                             String category, String condition, List<String> images, String status,
+                             String sellerId, SellerDto seller, String contact, LocalDate createdAt) {
+    }
+
+    /** The stored discount rule, so the edit form can show what the seller chose. */
+    public record DiscountDto(String mode, Integer percent, List<DiscountStepDto> steps,
+                              Integer freeAfterDays, LocalDate startsOn) {
+    }
+
+    /** One step of a progressive discount: in dayOffset days the discount becomes percent%. */
+    public record DiscountStepDto(Integer dayOffset, Integer percent) {
+    }
+
+    /**
+     * Time-based discount sent by the seller. mode is FIXED, SCHEDULE, FREE_AFTER or NONE.
+     * A missing discount on PUT keeps the existing one; "NONE" removes it.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DiscountRequest(String mode, Integer percent, List<DiscountStepDto> steps,
+                                  Integer freeAfterDays) {
     }
 
     /** Page numbers start at 1 (as in the contract). */
@@ -49,7 +73,8 @@ public final class ClientDtos {
             @NotBlank String category,
             @NotBlank String condition,
             @Size(max = 5, message = "at most 5 images") List<String> images,
-            @Size(max = 100) String contact) {
+            @Size(max = 100) String contact,
+            DiscountRequest discount) {
     }
 
     public record StatusRequest(@NotBlank String status) {

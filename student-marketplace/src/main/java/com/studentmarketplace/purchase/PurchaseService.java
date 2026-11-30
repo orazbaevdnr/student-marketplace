@@ -5,6 +5,7 @@ import com.studentmarketplace.common.Exceptions.ConflictException;
 import com.studentmarketplace.common.Exceptions.ForbiddenException;
 import com.studentmarketplace.common.Exceptions.NotFoundException;
 import com.studentmarketplace.common.PageResponse;
+import com.studentmarketplace.listing.DiscountService;
 import com.studentmarketplace.listing.Listing;
 import com.studentmarketplace.listing.ListingRepository;
 import com.studentmarketplace.listing.ListingStatus;
@@ -18,6 +19,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.Clock;
 
 @Service
@@ -26,12 +28,15 @@ public class PurchaseService {
     private final PurchaseRepository purchases;
     private final ListingRepository listings;
     private final UserRepository users;
+    private final DiscountService discount;
     private final Clock clock;
 
-    public PurchaseService(PurchaseRepository purchases, ListingRepository listings, UserRepository users, Clock clock) {
+    public PurchaseService(PurchaseRepository purchases, ListingRepository listings, UserRepository users,
+                           DiscountService discount, Clock clock) {
         this.purchases = purchases;
         this.listings = listings;
         this.users = users;
+        this.discount = discount;
         this.clock = clock;
     }
 
@@ -57,9 +62,12 @@ public class PurchaseService {
             throw new ConflictException("Listing " + listingId + " is not available (status "
                     + listing.getStatus() + ")");
         }
+        // The buyer pays the price of today, not the price when the seller posted the item.
+        discount.recalculate(listing, LocalDate.now(clock));
         Purchase purchase;
         try {
-            purchase = purchases.saveAndFlush(new Purchase(listing, buyer, listing.getPriceKzt(), clock.instant()));
+            purchase = purchases.saveAndFlush(new Purchase(listing, buyer, listing.getCurrentPriceKzt(),
+                    clock.instant()));
         } catch (DataIntegrityViolationException e) {
             throw new ConflictException("Listing " + listingId + " has already been sold");
         }

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { MockApiClient } from './mockAdapter';
 import type { Listing, Review } from './types';
 
-const LISTINGS_KEY = 'student_marketplace_listings_live_v2';
+const LISTINGS_KEY = 'student_marketplace_listings_live_v3';
 
 function makeListing(overrides: Partial<Listing> & { id: string }): Listing {
   return {
@@ -48,6 +48,23 @@ describe('MockApiClient', () => {
       makeListing({ id: 'listing-b', category: 'textbooks', price: 2500 }),
       makeListing({ id: 'listing-c', category: 'electronics', price: 1500 }),
       makeListing({ id: 'listing-d', category: 'textbooks', price: 3000 }),
+      makeListing({
+        id: 'listing-e',
+        category: 'textbooks',
+        price: 3000,
+        discount: { mode: 'FIXED', percent: 50, steps: [] },
+      }),
+      makeListing({
+        id: 'listing-free',
+        category: 'textbooks',
+        price: 5000,
+        discount: {
+          mode: 'FREE_AFTER',
+          steps: [],
+          freeAfterDays: 7,
+          startsOn: '2000-01-01',
+        },
+      }),
     ]);
     const client = new MockApiClient();
 
@@ -60,8 +77,14 @@ describe('MockApiClient', () => {
     expect(result.items.map((listing) => listing.id)).toEqual([
       'listing-a',
       'listing-b',
+      'listing-e',
     ]);
-    expect(result.total).toBe(2);
+    expect(result.total).toBe(3);
+    expect(result.items.find((listing) => listing.id === 'listing-e')?.finalPrice).toBe(1500);
+
+    const free = await client.getListing('listing-free');
+    expect(free?.free).toBe(true);
+    expect(free?.finalPrice).toBe(0);
   });
 
   it('sorts listings by price ascending, price descending and newest', async () => {
@@ -69,6 +92,7 @@ describe('MockApiClient', () => {
       makeListing({
         id: 'listing-old',
         price: 300,
+        discount: { mode: 'FIXED', percent: 50, steps: [] },
         createdAt: '2026-11-01T10:00:00.000Z',
       }),
       makeListing({
@@ -88,14 +112,15 @@ describe('MockApiClient', () => {
     const descending = await client.getListings({ sort: 'price_desc' });
     const newest = await client.getListings({ sort: 'newest' });
 
+    // The 300 ₸ listing costs 150 ₸ after its 50% discount, so it sorts before 200 ₸.
     expect(ascending.items.map((listing) => listing.id)).toEqual([
       'listing-mid',
-      'listing-new',
       'listing-old',
+      'listing-new',
     ]);
     expect(descending.items.map((listing) => listing.id)).toEqual([
-      'listing-old',
       'listing-new',
+      'listing-old',
       'listing-mid',
     ]);
     expect(newest.items.map((listing) => listing.id)).toEqual([
@@ -138,5 +163,38 @@ describe('MockApiClient', () => {
     await expect(client.createReview(makeReviewInput())).rejects.toThrow(
       'You have already reviewed this seller for this listing'
     );
+
+    seedListings([
+      makeListing({
+        id: 'listing-fixed',
+        price: 2000,
+        discount: {
+          mode: 'FIXED',
+          percent: 10,
+          steps: [],
+          startsOn: '2000-01-01',
+        },
+      }),
+    ]);
+    const updated = await client.updateListing('listing-fixed', {
+      price: 2000,
+      discount: { mode: 'FIXED', percent: 20, steps: [] },
+    });
+    // Changing the rule must not restart the countdown.
+    expect(updated.discount?.startsOn).toBe('2000-01-01');
+    expect(updated.finalPrice).toBe(1600);
+
+    const created = await client.createListing({
+      title: 'Discounted notes',
+      description: 'Printed lecture notes.',
+      price: 1000,
+      category: 'textbooks',
+      condition: 'good',
+      images: [],
+      contact: '@seller',
+      discount: { mode: 'FIXED', percent: 25, steps: [] },
+    });
+    expect(created.finalPrice).toBe(750);
+    expect(created.discountPercent).toBe(25);
   });
 });

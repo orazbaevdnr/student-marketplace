@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { formatDate, formatPrice } from './format';
+import { resolvePrice } from './pricing';
 import { strings } from '../i18n/strings';
 
 afterEach(() => {
@@ -13,6 +14,34 @@ describe('format', () => {
     expect(formatted).toMatch(/125[\s\u00A0\u202F\u2009]*000/);
     expect(formatted).toMatch(/₸|KZT/);
     expect(formatPrice(0)).toBe(strings.common.free);
+
+    const fixed = resolvePrice(
+      20000,
+      { mode: 'FIXED', percent: 15, steps: [] },
+      '2026-05-10'
+    );
+    expect(fixed.finalPrice).toBe(17000);
+    expect(formatPrice(fixed.finalPrice)).toMatch(/17[\s\u00A0\u202F\u2009]*000/);
+
+    const progressive = resolvePrice(
+      1000,
+      {
+        mode: 'SCHEDULE',
+        steps: [{ dayOffset: 3, percent: 5 }],
+        startsOn: '2026-05-01',
+      },
+      '2026-05-05'
+    );
+    expect(progressive.percent).toBe(5);
+    expect(progressive.finalPrice).toBe(950);
+
+    const free = resolvePrice(
+      4500,
+      { mode: 'FREE_AFTER', steps: [], freeAfterDays: 7, startsOn: '2026-05-01' },
+      '2026-05-10'
+    );
+    expect(free.free).toBe(true);
+    expect(formatPrice(free.finalPrice)).toBe(strings.common.free);
   });
 
   it('formats relative and calendar dates against a fixed clock', () => {

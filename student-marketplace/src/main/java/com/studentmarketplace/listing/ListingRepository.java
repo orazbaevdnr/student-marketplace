@@ -55,6 +55,11 @@ public interface ListingRepository extends JpaRepository<Listing, String>, JpaSp
     @Query("select l.status, count(l) from Listing l group by l.status")
     List<Object[]> countByStatus();
 
+    /** Listings whose cached price was calculated on an earlier day; refreshed before the catalog is read. */
+    @Query("select l from Listing l where l.discountMode is not null "
+            + "and (l.priceComputedOn is null or l.priceComputedOn < :today)")
+    List<Listing> findPriceDue(@Param("today") LocalDate today);
+
     /** Seller profile counters: active and sold listings. */
     long countBySellerIdAndStatus(Long sellerId, ListingStatus status);
 }
