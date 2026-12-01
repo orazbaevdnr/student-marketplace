@@ -16,6 +16,7 @@ import { Profile } from './pages/Profile';
 import { SellerProfile } from './pages/SellerProfile';
 import { Reviews } from './pages/Reviews';
 import { NotFound } from './pages/NotFound';
+import { AiAssistant } from './pages/AiAssistant';
 
 const AppContent: React.FC = () => {
   const location = useLocation();
@@ -109,6 +110,14 @@ const AppContent: React.FC = () => {
           element={
             <ProtectedRoute>
               <Favorites />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/ai"
+          element={
+            <ProtectedRoute>
+              <AiAssistant />
             </ProtectedRoute>
           }
         />

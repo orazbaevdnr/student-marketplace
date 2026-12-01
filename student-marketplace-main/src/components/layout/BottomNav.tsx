@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Home, Heart, PlusCircle, Package, User } from 'lucide-react';
+import { Home, Heart, PlusCircle, Package, User, Sparkles } from 'lucide-react';
 import { strings } from '../../i18n/strings';
 
 export const BottomNav: React.FC = () => {
@@ -10,6 +10,7 @@ export const BottomNav: React.FC = () => {
     { to: '/listings/new', label: 'Post', icon: PlusCircle, highlight: true },
     { to: '/my-listings', label: 'My Items', icon: Package },
     { to: '/profile', label: strings.nav.profile, icon: User },
+    { to: '/ai', label: 'AI', icon: Sparkles },
   ];
 
   return (

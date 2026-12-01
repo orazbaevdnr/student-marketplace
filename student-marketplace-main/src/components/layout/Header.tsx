@@ -9,6 +9,7 @@ import {
   LogOut,
   Search,
   MessageSquare,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { strings } from '../../i18n/strings';
@@ -111,6 +112,16 @@ export const Header: React.FC<HeaderProps> = ({ searchQuery = '', onSearchChange
 
           {/* Right actions */}
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* AI assistant link */}
+            <Link
+              to="/ai"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition-colors"
+              title="AI Assistant"
+            >
+              <Sparkles className="w-4 h-4 text-indigo-500" />
+              <span>AI</span>
+            </Link>
+
             {/* Reviews hub link */}
             <Link
               to="/reviews"
