@@ -7,7 +7,7 @@ spring:
 
 app:
   jwt:
-    secret: dev-only-secret-change-me-dev-only-secret
+    secret: ${JWT_SECRET} # set a unique local secret (32+ characters)
   admin:
-    email: admin@kbtu.kz
-    password: Admin12345!
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}

@@ -40,12 +40,11 @@ shows all three discount modes.
 
 ```bash
 cd student-marketplace
-mvn spring-boot:run -Dspring-boot.run.profiles=dev   # in PowerShell quote the -D flag
+export JWT_SECRET="$(openssl rand -hex 32)"
+mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-Dev profile uses in-memory H2 and seeds an admin account (`admin@kbtu.kz` / `Admin12345!`).
-Swagger UI: <http://localhost:8080/swagger-ui.html>. PostgreSQL setup: see
-`student-marketplace/README.md`.
+Dev profile uses in-memory H2. No default administrator password is created; register a normal account or explicitly set `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD` if you need an administrator. Swagger UI: <http://localhost:8080/swagger-ui.html>. PostgreSQL setup: see `student-marketplace/README.md`.
 
 ### 2. Frontend
 
