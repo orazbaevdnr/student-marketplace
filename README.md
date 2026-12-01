@@ -41,6 +41,7 @@ shows all three discount modes.
 ```bash
 cd student-marketplace
 export JWT_SECRET="$(openssl rand -hex 32)"
+export OPENROUTER_API_KEY="YOUR_NEW_OPENROUTER_KEY"
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
@@ -81,3 +82,16 @@ Security notes and residual risks are in
 - `student-marketplace-main/API_CONTRACT.md` — REST contract used by the frontend
 - `student-marketplace-main/PROJECT_GUIDE.md` — architecture walkthrough
 - `student-marketplace-main/DEMO_SCRIPT.md` — demo/defense scenario
+
+## AI Assistant (optional)
+
+The app includes an authenticated AI assistant at `/ai`. The backend calls OpenRouter; the API key is never sent to the browser. For a free-model setup, create an OpenRouter API key at https://openrouter.ai/keys and set `OPENROUTER_API_KEY` in the backend environment. The default model router is `openrouter/free`; you can pin a currently available free model by setting `OPENROUTER_MODEL` to its exact `:free` model ID. Free models are rate-limited (currently 20 requests/minute and 50/day on an unfunded account), and availability can vary. Do not commit API keys.
+
+For local development, add these variables to the backend environment or `.env` file used by your run configuration:
+
+```env
+OPENROUTER_API_KEY=your_key_here
+OPENROUTER_MODEL=openrouter/free
+```
+
+The chat endpoint is `POST /api/ai/chat` and requires the normal JWT Bearer token. Request body: `{"message":"Help me write a listing for a laptop"}`.
